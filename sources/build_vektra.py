@@ -36,6 +36,8 @@ from fontTools.pens.recordingPen import RecordingPen
 from fontTools.pens.reverseContourPen import ReverseContourPen
 from fontTools.pens.transformPen import TransformPen
 from font_tools.metrics import apply as apply_vertical_metrics, ink_extents
+from font_tools.ufo import set_font_info
+from font_tools.outline import flatten, path_bounds, production_name, signed_area, union
 from font_tools.kern import group_kerning, kern_pairs, profile as kern_profile
 
 # --------------------------------------------------------------------------------------
@@ -59,24 +61,8 @@ REPO_URL = "https://github.com/q78717/font-vektra"
 COPYRIGHT = f"Copyright 2026 The Vektra Project Authors ({REPO_URL})"
 
 
-def union(a, b):
-    return pathops.op(a, b, PathOp.UNION)
-
-
 def difference(a, b):
     return pathops.op(a, b, PathOp.DIFFERENCE)
-
-
-def path_bounds(path):
-    bp = BoundsPen(None)
-    path.draw(bp)
-    return bp.bounds
-
-
-def signed_area(path):
-    ap = AreaPen()
-    path.draw(ap)
-    return ap.value
 
 
 # --------------------------------------------------------------------------------------
@@ -1597,33 +1583,7 @@ KERN_TARGET = 2 * SIDE
 
 
 def _flat_contours(path, dx):
-    class FlatPen(BasePen):
-        def __init__(self):
-            super().__init__(None)
-            self.contours, self.cur = [], []
-
-        def _moveTo(self, p):
-            self.cur = [p]
-
-        def _lineTo(self, p):
-            self.cur.append(p)
-
-        def _qCurveToOne(self, p1, p2):
-            p0 = self.cur[-1]
-            for i in range(1, 9):
-                t = i / 8.0
-                a_, b_, c_ = (1 - t) ** 2, 2 * (1 - t) * t, t * t
-                self.cur.append((a_ * p0[0] + b_ * p1[0] + c_ * p2[0], a_ * p0[1] + b_ * p1[1] + c_ * p2[1]))
-
-        def _closePath(self):
-            self.contours.append(self.cur)
-            self.cur = []
-
-        _endPath = _closePath
-
-    pen = FlatPen()
-    path.draw(TransformPen(pen, (1, 0, 0, 1, dx, 0)))
-    return pen.contours
+    return flatten(path, (1, 0, 0, 1, dx, 0))
 
 
 def profile(path, dx, rows):
@@ -1949,15 +1909,6 @@ def vertical_metrics(glyphs):
     return ink_extents(min(b[1] for b in ys), max(b[3] for b in ys))
 
 
-def production_name(name, unicodes):
-    if not unicodes:
-        return name
-    cp = unicodes[0]
-    if cp in UV2AGL:
-        return UV2AGL[cp]
-    return f"uni{cp:04X}" if cp <= 0xFFFF else f"u{cp:05X}"
-
-
 def write_ufo(path_out):
     import ufoLib2
     from ufoLib2.objects import Anchor
@@ -1965,22 +1916,7 @@ def write_ufo(path_out):
     glyphs = build_glyphs()
     ufo = ufoLib2.Font()
     info = ufo.info
-    info.familyName = FAMILY
-    info.styleName = "Regular"
-    info.styleMapFamilyName = FAMILY
-    info.styleMapStyleName = "regular"
-    major, minor = VERSION.split(".")
-    info.versionMajor, info.versionMinor = int(major), int(minor)
-    info.copyright = COPYRIGHT
-    info.openTypeNameDesigner = "RV"
-    info.openTypeNameManufacturer = "The Vektra Project Authors"
-    info.openTypeNameManufacturerURL = REPO_URL
-    info.openTypeNameLicense = (
-        "This Font Software is licensed under the SIL Open Font License, "
-        "Version 1.1. This license is available with a FAQ at: "
-        "https://openfontlicense.org"
-    )
-    info.openTypeNameLicenseURL = "https://openfontlicense.org"
+    set_font_info(info, family=FAMILY, version=VERSION, repo="font-vektra", vendor="RVKT")
     info.openTypeNameDescription = (
         "Minimal geometric sci-fi display typeface built from monoline lines, arcs, "
         "sharp mitred angles, and triangular dots."
@@ -1990,18 +1926,11 @@ def write_ufo(path_out):
     apply_vertical_metrics(info, asc, desc, UPM)
     info.xHeight = XH
     info.capHeight = CAP
-    info.openTypeOS2Selection = [7, 8]
-    info.openTypeOS2Type = []
-    info.openTypeOS2VendorID = "RVKT"
-    info.openTypeOS2WeightClass = 400
-    info.openTypeOS2WidthClass = 5
     info.openTypeOS2Panose = PANOSE
     info.openTypeOS2StrikeoutSize = W
     info.openTypeOS2StrikeoutPosition = 330
-    info.postscriptUnderlinePosition = -120
     info.postscriptUnderlineThickness = W
     info.postscriptIsFixedPitch = False
-    info.postscriptFontName = f"{FAMILY}-Regular"
 
     order = list(glyphs)
     categories = {}
