@@ -35,6 +35,7 @@ from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.recordingPen import RecordingPen
 from fontTools.pens.reverseContourPen import ReverseContourPen
 from fontTools.pens.transformPen import TransformPen
+from font_tools.metrics import apply as apply_vertical_metrics, ink_extents
 
 # --------------------------------------------------------------------------------------
 # Design constants (1000 UPM font-unit coordinate space)
@@ -1981,13 +1982,9 @@ def _draw_ufo_outline(glyph, path, dx):
 
 
 def vertical_metrics(glyphs):
-    """Clear every glyph; keep the line height at least 1.2 em (Google Fonts guidance)."""
+    """Ink extents of every glyph (font_tools.metrics pads the line to 1.2 em)."""
     ys = [path_bounds(g["path"]) for g in glyphs.values() if path_bounds(g["path"]) is not None]
-    asc = int(math.ceil(max(b[3] for b in ys) / 10.0) * 10)
-    desc = int(math.floor(min(b[1] for b in ys) / 10.0) * 10)
-    if asc - desc < 1.2 * UPM:
-        asc = int(1.2 * UPM) + desc
-    return asc, desc
+    return ink_extents(min(b[1] for b in ys), max(b[3] for b in ys))
 
 
 def production_name(name, unicodes):
@@ -2028,12 +2025,9 @@ def write_ufo(path_out):
     )
     info.unitsPerEm = UPM
     asc, desc = vertical_metrics(glyphs)
-    info.ascender, info.descender = asc, desc
+    apply_vertical_metrics(info, asc, desc, UPM)
     info.xHeight = XH
     info.capHeight = CAP
-    info.openTypeHheaAscender, info.openTypeHheaDescender, info.openTypeHheaLineGap = asc, desc, 0
-    info.openTypeOS2TypoAscender, info.openTypeOS2TypoDescender, info.openTypeOS2TypoLineGap = asc, desc, 0
-    info.openTypeOS2WinAscent, info.openTypeOS2WinDescent = asc, -desc
     info.openTypeOS2Selection = [7, 8]
     info.openTypeOS2Type = []
     info.openTypeOS2VendorID = "RVKT"
