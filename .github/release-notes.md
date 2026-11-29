@@ -13,7 +13,4 @@
 - `sources/tools/check_font.py` now fails the build on off-zone points, short segments, and jaggy joins, using FontBakery's rules
 
 **What's in the zip**
-- `ttf/`: `Vektra-Regular.ttf` for desktop apps
-- `webfonts/`: `Vektra-Regular.woff2` for websites
-- `Vektra-Specimen.html`: self-contained interactive specimen, works offline
-- `OFL.txt`: SIL Open Font License 1.1
+_Generated from the fonts when the release is published (`font-tools release-notes`)._
